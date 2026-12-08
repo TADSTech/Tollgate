@@ -33,7 +33,12 @@ def test_canonical_digest_changes_on_payload_tamper() -> None:
     )
     a2 = a1.model_copy(
         update={
-            "payload": {"vendor": "Acme", "amount": 50001, "currency": "USD", "description": "Servers"}
+            "payload": {
+                "vendor": "Acme",
+                "amount": 50001,
+                "currency": "USD",
+                "description": "Servers",
+            }
         }
     )
     assert canonical_digest(a1) != canonical_digest(a2)

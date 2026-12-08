@@ -20,7 +20,9 @@ def test_token_valid_and_single_use_replay_rejected() -> None:
     store = InMemoryTokenStore()
 
     token, jti = mint_token(priv, digest="abc123", approvers=["alice"], ttl_seconds=60, now=1000)
-    claims = verify_token(token, expected_digest="abc123", public_key=pub, used_store=store, now=1010)
+    claims = verify_token(
+        token, expected_digest="abc123", public_key=pub, used_store=store, now=1010
+    )
     assert claims.jti == jti
     assert claims.approvers == ["alice"]
 

@@ -14,6 +14,37 @@ from tollgate.audit import verify_chain
 from tollgate.client import get_status, send_decision
 
 
+async def _run_dev(approver_name: str, port: int, db: str) -> None:
+    from pathlib import Path
+
+    from temporalio.testing import WorkflowEnvironment
+    from temporalio.worker import Worker
+
+    from tollgate import runtime
+    from tollgate.gate_workflow import (
+        GateWorkflow,
+        audit_activity,
+        notify_activity,
+        resolved_activity,
+    )
+    from tollgate.mock_approver import MockApprover
+    from tollgate.sdk import DEFAULT_TASK_QUEUE
+
+    Path(db).parent.mkdir(parents=True, exist_ok=True)
+    async with await WorkflowEnvironment.start_local(
+        port=port, dev_server_database_filename=db
+    ) as env:
+        runtime.configure(notifier=MockApprover(env.client, approver_name))
+        print(f"Temporal dev server on localhost:{port}. Terminal approver: {approver_name}")
+        async with Worker(
+            env.client,
+            task_queue=DEFAULT_TASK_QUEUE,
+            workflows=[GateWorkflow],
+            activities=[notify_activity, resolved_activity, audit_activity],
+        ):
+            await asyncio.Event().wait()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="tollgate", description="Tollgate CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -37,7 +68,19 @@ def main() -> None:
     p_verify = audit_sub.add_parser("verify", help="Verify hash-chained audit.jsonl")
     p_verify.add_argument("--path", default="audit.jsonl")
 
+    # tollgate dev
+    p_dev = sub.add_parser(
+        "dev", help="Run a local Temporal dev server and worker with a terminal approver"
+    )
+    p_dev.add_argument("--approver", default="alice", help="Name the terminal approver signs as")
+    p_dev.add_argument("--port", type=int, default=7233)
+    p_dev.add_argument("--db", default=".tollgate/temporal.db")
+
     args = parser.parse_args()
+
+    if args.command == "dev":
+        asyncio.run(_run_dev(args.approver, args.port, args.db))
+        return
 
     if args.command == "audit" and args.audit_cmd == "verify":
         ok, count, err = verify_chain(args.path)

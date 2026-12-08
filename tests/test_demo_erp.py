@@ -49,19 +49,25 @@ def test_erp_rejects_missing_expired_wrong_action_and_replayed_tokens(tmp_path: 
 
     # 3. Wrong-action token
     other_action = _po_action("po-other", amount=99999.0)
-    other_tok, _ = mint_token(priv, digest=canonical_digest(other_action), approvers=["alice"], now=100)
+    other_tok, _ = mint_token(
+        priv, digest=canonical_digest(other_action), approvers=["alice"], now=100
+    )
     with pytest.raises(TokenVerificationError, match="digest"):
         erp.create_purchase_order(action, other_tok, now=110)
 
     # 4. Valid token creates one PO
-    valid_tok, _ = mint_token(priv, digest=digest, approvers=["alice", "bob"], ttl_seconds=60, now=100)
+    valid_tok, _ = mint_token(
+        priv, digest=digest, approvers=["alice", "bob"], ttl_seconds=60, now=100
+    )
     po = erp.create_purchase_order(action, valid_tok, now=110)
     assert po["vendor"] == "Acme Corp"
     assert po["amount"] == 50000.0
 
     # 5. Replayed token on a DIFFERENT action/idempotency_key is rejected
     second_action = _po_action("po-101")
-    tok_for_second, _ = mint_token(priv, digest=canonical_digest(second_action), approvers=["alice"], now=100)
+    tok_for_second, _ = mint_token(
+        priv, digest=canonical_digest(second_action), approvers=["alice"], now=100
+    )
     erp.create_purchase_order(second_action, tok_for_second, now=110)
 
     # Reusing valid_tok on a new idempotency_key fails digest check;

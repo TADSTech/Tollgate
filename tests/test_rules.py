@@ -14,12 +14,44 @@ def example_policy():
 
 
 @pytest.mark.parametrize(
-    ("action_type", "vendor", "amount", "expected_rule", "expected_tier", "expected_req", "expected_allow"),
+    (
+        "action_type",
+        "vendor",
+        "amount",
+        "expected_rule",
+        "expected_tier",
+        "expected_req",
+        "expected_allow",
+    ),
     [
         ("purchase_order", "Acme Corp", 50.0, "small_auto_approve", "auto_approve", 0, []),
-        ("purchase_order", "Acme Corp", 500.0, "standard_one_approver", "require_1", 1, ["alice", "bob"]),
-        ("purchase_order", "Unknown LLC", 50.0, "new_vendor_finance_review", "require_1", 1, ["alice", "bob"]),
-        ("purchase_order", "Acme Corp", 50000.0, "high_value_two_approvers", "require_2", 2, ["alice", "bob", "carol"]),
+        (
+            "purchase_order",
+            "Acme Corp",
+            500.0,
+            "standard_one_approver",
+            "require_1",
+            1,
+            ["alice", "bob"],
+        ),
+        (
+            "purchase_order",
+            "Unknown LLC",
+            50.0,
+            "new_vendor_finance_review",
+            "require_1",
+            1,
+            ["alice", "bob"],
+        ),
+        (
+            "purchase_order",
+            "Acme Corp",
+            50000.0,
+            "high_value_two_approvers",
+            "require_2",
+            2,
+            ["alice", "bob", "carol"],
+        ),
         ("purchase_order", "Acme Corp", 1500000.0, "deny_over_1m", "deny", 0, []),
         ("wire_transfer", "Acme Corp", 100.0, "default_deny", "deny", 0, []),
     ],

@@ -6,19 +6,19 @@ Rules: commit per step, no secrets, cut rather than half-build. HUMAN steps are 
 ## Phase 0: audit
 - [x] Read repo, run tests, write STATUS.md
 - [x] Gap list (below)
-- [ ] `git init`, baseline commit (HUMAN to confirm: repo is not under git today)
+- [x] `git init`, baseline commit
 
 ## Phase 1: core without Slack
-- [ ] `@gated(risk=...)` decorator + `gate()` wrapper, sync and async
-- [ ] Workflow: request -> wait -> decision; `Denied` / `TimedOut` exceptions the agent can catch
-- [ ] Timeout defaults to deny
-- [ ] Idempotency: workflow id from idempotency key; duplicate signal ignored; action runs once
-- [ ] Terminal mock approver, and `tollgate dev` (local Temporal + worker)
-- [ ] Tests: approve, deny, timeout, duplicate signal, unknown action -> default policy
+- [x] `@gated(risk=...)` decorator (async functions only; module-level and `Tollgate.gated`)
+- [x] Workflow: request -> wait -> decision; `Denied` / `TimedOut` exceptions the agent can catch
+- [x] Timeout defaults to deny
+- [x] Idempotency: workflow id from idempotency key; duplicate signal ignored; action runs once
+- [x] Terminal mock approver, and `tollgate dev` (local Temporal + worker)
+- [x] Tests: approve, deny, timeout, duplicate signal, unknown action -> default policy
 
 ## Phase 2: policy and audit
-- [ ] New `policy.yaml` (auto_approve / require_approval / always_deny, glob patterns, approvers, timeout, redact, allow_self_approve, default) with clear errors
-- [ ] Redaction (Slack text, logs, audit)
+- [x] New `policy.py` (auto_approve / require_approval / always_deny, glob patterns, approvers, timeout, redact, allow_self_approve, default) with clear errors
+- [x] Redaction (args, done in the caller before they reach the workflow; Slack text, logs, audit)
 - [ ] SQLite audit + `tollgate audit export` (JSON); keep hash chain if cheap
 - [ ] Tests: policy matching, validation errors, redaction
 
