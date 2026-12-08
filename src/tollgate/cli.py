@@ -14,13 +14,14 @@ from tollgate.audit import verify_chain
 from tollgate.client import get_status, send_decision
 
 
-async def _run_dev(approver_name: str, port: int, db: str) -> None:
+async def _run_dev(approver_name: str, port: int, db: str, audit_db: str) -> None:
     from pathlib import Path
 
     from temporalio.testing import WorkflowEnvironment
     from temporalio.worker import Worker
 
     from tollgate import runtime
+    from tollgate.audit_store import SqliteAudit
     from tollgate.gate_workflow import (
         GateWorkflow,
         audit_activity,
@@ -34,7 +35,9 @@ async def _run_dev(approver_name: str, port: int, db: str) -> None:
     async with await WorkflowEnvironment.start_local(
         port=port, dev_server_database_filename=db
     ) as env:
-        runtime.configure(notifier=MockApprover(env.client, approver_name))
+        runtime.configure(
+            notifier=MockApprover(env.client, approver_name), audit=SqliteAudit(audit_db)
+        )
         print(f"Temporal dev server on localhost:{port}. Terminal approver: {approver_name}")
         async with Worker(
             env.client,
@@ -68,6 +71,11 @@ def main() -> None:
     p_verify = audit_sub.add_parser("verify", help="Verify hash-chained audit.jsonl")
     p_verify.add_argument("--path", default="audit.jsonl")
 
+    p_export = audit_sub.add_parser("export", help="Export the sqlite audit log as JSON")
+    p_export.add_argument("--db", default=".tollgate/audit.db")
+    p_export.add_argument("--request-id")
+    p_export.add_argument("--out", help="Write to a file instead of stdout")
+
     # tollgate dev
     p_dev = sub.add_parser(
         "dev", help="Run a local Temporal dev server and worker with a terminal approver"
@@ -75,12 +83,28 @@ def main() -> None:
     p_dev.add_argument("--approver", default="alice", help="Name the terminal approver signs as")
     p_dev.add_argument("--port", type=int, default=7233)
     p_dev.add_argument("--db", default=".tollgate/temporal.db")
+    p_dev.add_argument("--audit-db", default=".tollgate/audit.db")
 
     args = parser.parse_args()
 
     if args.command == "dev":
-        asyncio.run(_run_dev(args.approver, args.port, args.db))
+        asyncio.run(_run_dev(args.approver, args.port, args.db, args.audit_db))
         return
+
+    if args.command == "audit" and args.audit_cmd == "export":
+        from pathlib import Path
+
+        from tollgate.audit_store import export_audit
+
+        if not Path(args.db).exists():
+            print(f"FAILED: audit db not found: {args.db}", file=sys.stderr)
+            sys.exit(1)
+        text = json.dumps(export_audit(args.db, args.request_id), indent=2)
+        if args.out:
+            Path(args.out).write_text(text + "\n", encoding="utf-8")
+        else:
+            print(text)
+        sys.exit(0)
 
     if args.command == "audit" and args.audit_cmd == "verify":
         ok, count, err = verify_chain(args.path)

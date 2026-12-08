@@ -1,0 +1,24 @@
+# Tollgate policy. Rules are checked top to bottom, first match wins.
+# `match` is an exact action name or a glob. Unknown actions use `default`.
+default:
+  rule: require_approval
+  approvers: [alice]
+  timeout_seconds: 120        # no answer in time means deny
+
+rules:
+  - match: read_file
+    rule: auto_approve
+
+  - match: send_refund
+    rule: require_approval
+    approvers: [alice, bob]
+    timeout_seconds: 300
+    redact: [card_number]     # masked before leaving the agent process
+
+  - match: delete_*
+    rule: require_approval
+    approvers: [alice]
+    timeout_seconds: 120
+
+  - match: drop_database
+    rule: always_deny
