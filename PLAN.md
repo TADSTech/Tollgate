@@ -19,19 +19,19 @@ Rules: commit per step, no secrets, cut rather than half-build. HUMAN steps are 
 ## Phase 2: policy and audit
 - [x] New `policy.py` (auto_approve / require_approval / always_deny, glob patterns, approvers, timeout, redact, allow_self_approve, default) with clear errors
 - [x] Redaction (args, done in the caller before they reach the workflow; Slack text, logs, audit)
-- [ ] SQLite audit + `tollgate audit export` (JSON); keep hash chain if cheap
-- [ ] Tests: policy matching, validation errors, redaction
+- [x] SQLite audit + `tollgate audit export` (JSON); keep hash chain if cheap
+- [x] Tests: policy matching, validation errors, redaction
 
 ## Phase 3: Slack
-- [ ] docs/SLACK_SETUP.md (click-by-click) and `slack-app-manifest.yaml`
-- [ ] HTTP handler: signature verify, stale timestamp reject, approver allow-list, message update with who/when
-- [ ] Tests for signature, replay, allow-list, double click
+- [x] docs/SLACK_SETUP.md (click-by-click) and `slack-app-manifest.yaml`
+- [x] HTTP handler: signature verify, stale timestamp reject, approver allow-list, message update with who/when
+- [x] Tests for signature, replay, allow-list, double click
 - [ ] HUMAN: create app from manifest, install, fill `.env`
 
 ## Phase 4: demo agent
-- [ ] Scripted agent: read file (auto), refund (approval), delete dir (denied), unlisted tool (default)
-- [ ] `tollgate demo` against mock approver and against Slack
-- [ ] Readable terminal lines: requested / waiting / approved / denied / ran
+- [x] Scripted agent: read file (auto), refund (approval), delete dir (denied), unlisted tool (default)
+- [x] `tollgate demo` against mock approver (Slack mode written, needs HUMAN setup to verify)
+- [x] Readable terminal lines: requested / waiting / approved / denied / ran
 
 ## Phase 5: deploy
 - [ ] docs/DEPLOY.md, Deployxa deploy (HUMAN: account and login). Cap at half a day, else fall back and note it.

@@ -129,6 +129,13 @@ def main() -> None:
     p_dev.add_argument("--audit-db", default=".tollgate/audit.db")
     p_dev.add_argument("--slack", action="store_true", help="Post to Slack instead of the terminal")
 
+    # tollgate demo
+    p_demo = sub.add_parser("demo", help="Run the scripted demo agent")
+    p_demo.add_argument("--policy", default="policy.yaml")
+    p_demo.add_argument("--slack", action="store_true", help="Approve in Slack")
+    p_demo.add_argument("--interactive", action="store_true", help="Approve at the terminal")
+    p_demo.add_argument("--audit-db", default=".tollgate/audit.db")
+
     # tollgate slack-server
     p_srv = sub.add_parser("slack-server", help="Run the Slack interaction web service")
     p_srv.add_argument("--host", default="0.0.0.0")
@@ -139,6 +146,15 @@ def main() -> None:
     _load_dotenv()
     if args.command == "dev":
         asyncio.run(_run_dev(args.approver, args.port, args.db, args.audit_db, args.slack))
+        return
+    if args.command == "demo":
+        from tollgate.demo import run_demo
+
+        asyncio.run(
+            run_demo(
+                args.policy, slack=args.slack, interactive=args.interactive, audit_db=args.audit_db
+            )
+        )
         return
     if args.command == "slack-server":
         asyncio.run(_run_slack_server(args.host, args.port))
