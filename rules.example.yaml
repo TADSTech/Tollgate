@@ -1,0 +1,53 @@
+groups:
+  finance:
+    - alice
+    - bob
+  exec:
+    - carol
+
+known_vendors:
+  - Acme Corp
+  - CloudHost Inc
+
+identity_map:
+  slack:
+    U01ALICE: alice
+    U02BOB: bob
+    U03CAROL: carol
+
+rules:
+  - name: deny_over_1m
+    when:
+      action_type: purchase_order
+      min_amount: 1000000.01
+    tier: deny
+
+  - name: high_value_two_approvers
+    when:
+      action_type: purchase_order
+      min_amount: 10000.01
+    tier: require_2
+    approvers: ["@finance", "@exec"]
+    timeout_seconds: 3600
+
+  - name: new_vendor_finance_review
+    when:
+      action_type: purchase_order
+      new_vendor: true
+    tier: require_1
+    approvers: ["@finance"]
+    timeout_seconds: 1800
+
+  - name: standard_one_approver
+    when:
+      action_type: purchase_order
+      min_amount: 100.01
+    tier: require_1
+    approvers: ["@finance"]
+    timeout_seconds: 1800
+
+  - name: small_auto_approve
+    when:
+      action_type: purchase_order
+      max_amount: 100.00
+    tier: auto_approve

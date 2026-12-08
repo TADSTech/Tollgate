@@ -1,0 +1,72 @@
+"""CLI entrypoint for Tollgate decisions, status queries, and audit verification."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+
+from temporalio.client import Client
+
+from tollgate.audit import verify_chain
+from tollgate.client import get_status, send_decision
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="tollgate", description="Tollgate CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    # tollgate decide
+    p_decide = sub.add_parser("decide", help="Send an approve/reject signal")
+    p_decide.add_argument("--address", default=os.getenv("TEMPORAL_ADDRESS", "localhost:7233"))
+    p_decide.add_argument("--workflow-id", required=True)
+    p_decide.add_argument("--approver", required=True)
+    p_decide.add_argument("--decision", choices=["approve", "reject"], required=True)
+    p_decide.add_argument("--digest", required=True)
+
+    # tollgate status
+    p_status = sub.add_parser("status", help="Query gate workflow status")
+    p_status.add_argument("--address", default=os.getenv("TEMPORAL_ADDRESS", "localhost:7233"))
+    p_status.add_argument("--workflow-id", required=True)
+
+    # tollgate audit verify
+    p_audit = sub.add_parser("audit", help="Audit log commands")
+    audit_sub = p_audit.add_subparsers(dest="audit_cmd", required=True)
+    p_verify = audit_sub.add_parser("verify", help="Verify hash-chained audit.jsonl")
+    p_verify.add_argument("--path", default="audit.jsonl")
+
+    args = parser.parse_args()
+
+    if args.command == "audit" and args.audit_cmd == "verify":
+        ok, count, err = verify_chain(args.path)
+        if ok:
+            print(f"OK: verified {count} audit entries in {args.path}")
+            sys.exit(0)
+        print(f"FAILED: {err}", file=sys.stderr)
+        sys.exit(1)
+
+    if args.command == "decide":
+
+        async def _decide() -> None:
+            client = await Client.connect(args.address)
+            await send_decision(
+                client,
+                args.workflow_id,
+                approver=args.approver,
+                decision=args.decision,
+                digest=args.digest,
+            )
+            print(f"Sent {args.decision} from {args.approver} to {args.workflow_id}")
+
+        asyncio.run(_decide())
+
+    elif args.command == "status":
+
+        async def _status() -> None:
+            client = await Client.connect(args.address)
+            st = await get_status(client, args.workflow_id)
+            print(json.dumps(st.__dict__, indent=2))
+
+        asyncio.run(_status())
