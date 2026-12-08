@@ -14,7 +14,42 @@ from tollgate.audit import verify_chain
 from tollgate.client import get_status, send_decision
 
 
-async def _run_dev(approver_name: str, port: int, db: str, audit_db: str) -> None:
+def _load_dotenv(path: str = ".env") -> None:
+    """Load KEY=VALUE lines from .env without overriding real environment variables."""
+    from pathlib import Path
+
+    file = Path(path)
+    if not file.exists():
+        return
+    for line in file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            os.environ.setdefault(key.strip(), value.strip().strip(chr(34)).strip(chr(39)))
+
+
+async def _run_slack_server(host: str, port: int) -> None:
+    from aiohttp import web
+    from slack_sdk.web.async_client import AsyncWebClient
+
+    from tollgate.slack.server import HandlerSettings, SlackHandler, connect_temporal
+
+    settings = HandlerSettings.from_env()
+    if not settings.signing_secret or not settings.bot_token:
+        sys.exit("SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN must be set (see docs/SLACK_SETUP.md)")
+    handler = SlackHandler(
+        settings, await connect_temporal(), AsyncWebClient(token=settings.bot_token)
+    )
+    runner = web.AppRunner(handler.app())
+    await runner.setup()
+    await web.TCPSite(runner, host, port).start()
+    print(f"Slack handler listening on {host}:{port} (POST /slack/interactions)", flush=True)
+    await asyncio.Event().wait()
+
+
+async def _run_dev(
+    approver_name: str, port: int, db: str, audit_db: str, use_slack: bool = False
+) -> None:
     from pathlib import Path
 
     from temporalio.testing import WorkflowEnvironment
@@ -35,9 +70,17 @@ async def _run_dev(approver_name: str, port: int, db: str, audit_db: str) -> Non
     async with await WorkflowEnvironment.start_local(
         port=port, dev_server_database_filename=db
     ) as env:
-        runtime.configure(
-            notifier=MockApprover(env.client, approver_name), audit=SqliteAudit(audit_db)
-        )
+        if use_slack:
+            from slack_sdk.web.async_client import AsyncWebClient
+
+            from tollgate.slack.notifier import SlackNotifier
+
+            notifier = SlackNotifier(
+                AsyncWebClient(token=os.environ["SLACK_BOT_TOKEN"]), os.environ["SLACK_CHANNEL_ID"]
+            )
+        else:
+            notifier = MockApprover(env.client, approver_name)
+        runtime.configure(notifier=notifier, audit=SqliteAudit(audit_db))
         print(f"Temporal dev server on localhost:{port}. Terminal approver: {approver_name}")
         async with Worker(
             env.client,
@@ -84,11 +127,21 @@ def main() -> None:
     p_dev.add_argument("--port", type=int, default=7233)
     p_dev.add_argument("--db", default=".tollgate/temporal.db")
     p_dev.add_argument("--audit-db", default=".tollgate/audit.db")
+    p_dev.add_argument("--slack", action="store_true", help="Post to Slack instead of the terminal")
+
+    # tollgate slack-server
+    p_srv = sub.add_parser("slack-server", help="Run the Slack interaction web service")
+    p_srv.add_argument("--host", default="0.0.0.0")
+    p_srv.add_argument("--port", type=int, default=int(os.getenv("PORT", "8080")))
 
     args = parser.parse_args()
 
+    _load_dotenv()
     if args.command == "dev":
-        asyncio.run(_run_dev(args.approver, args.port, args.db, args.audit_db))
+        asyncio.run(_run_dev(args.approver, args.port, args.db, args.audit_db, args.slack))
+        return
+    if args.command == "slack-server":
+        asyncio.run(_run_slack_server(args.host, args.port))
         return
 
     if args.command == "audit" and args.audit_cmd == "export":

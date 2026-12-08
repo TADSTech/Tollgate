@@ -1,0 +1,21 @@
+display_information:
+  name: Tollgate
+  description: Human approval gate for AI agent actions
+  background_color: "#1f2937"
+features:
+  bot_user:
+    display_name: Tollgate
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - chat:write.public
+settings:
+  interactivity:
+    is_enabled: true
+    # Replace with your public URL before pasting, e.g. https://abc.trycloudflare.com/slack/interactions
+    request_url: https://REPLACE-ME.example.com/slack/interactions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
