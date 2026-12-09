@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from temporalio.client import Client
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
@@ -77,7 +78,10 @@ async def run_agent(tg: Tollgate, workdir: Path) -> None:
     print(f"  -> {(await read_file(str(notes))).strip()}")
 
     print("\nAgent: the customer was charged twice, issuing a refund.")
-    print(f"  -> {await send_refund('1042', 49.0, '4111111111111111')}")
+    try:
+        print(f"  -> {await send_refund('1042', 49.0, '4111111111111111')}")
+    except ActionDenied as exc:
+        print(f"  -> refund not sent ({exc}).")
 
     print("\nAgent: cleaning up customer data.")
     try:
@@ -99,10 +103,25 @@ async def run_demo(
     interactive: bool = False,
     port: int = 7233,
     audit_db: str = ".tollgate/audit.db",
+    address: str | None = None,
 ) -> None:
-    """Run the demo against a local Temporal server with a mock approver or Slack."""
+    """Run the demo against a local Temporal server with a mock approver or Slack.
+
+    With `address`, only the agent runs, against an already running `tollgate dev` server
+    that has the worker and the Slack notifier.
+    """
     if isinstance(policy, str):
         policy = load_policy_file(policy)
+    if address:
+        client = await Client.connect(address)
+        tg = Tollgate(client, policy, agent="support-agent", observer=_show)
+        workdir = Path(tempfile.mkdtemp(prefix="tollgate-demo-"))
+        try:
+            await run_agent(tg, workdir)
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
+        print(f"\nAudit log: uv run tollgate audit export --db {audit_db}")
+        return
     async with await WorkflowEnvironment.start_local(port=port) as env:
         if slack:
             from slack_sdk.web.async_client import AsyncWebClient

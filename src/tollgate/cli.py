@@ -135,6 +135,9 @@ def main() -> None:
     p_demo.add_argument("--slack", action="store_true", help="Approve in Slack")
     p_demo.add_argument("--interactive", action="store_true", help="Approve at the terminal")
     p_demo.add_argument("--audit-db", default=".tollgate/audit.db")
+    p_demo.add_argument(
+        "--address", help="Use a running `tollgate dev` server (host:port) instead of starting one"
+    )
 
     # tollgate slack-server
     p_srv = sub.add_parser("slack-server", help="Run the Slack interaction web service")
@@ -152,7 +155,11 @@ def main() -> None:
 
         asyncio.run(
             run_demo(
-                args.policy, slack=args.slack, interactive=args.interactive, audit_db=args.audit_db
+                args.policy,
+                slack=args.slack,
+                interactive=args.interactive,
+                audit_db=args.audit_db,
+                address=args.address,
             )
         )
         return
