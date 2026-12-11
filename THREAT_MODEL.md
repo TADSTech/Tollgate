@@ -1,5 +1,24 @@
 # Tollgate Threat Model
 
+This document has two parts: the `@gated` / Slack mode (the default) and the token mode used by the ERP example.
+
+## `@gated` and Slack mode
+
+| Threat | Mitigation | Test |
+| --- | --- | --- |
+| Forged Slack button click | HMAC-SHA256 signature check on every request | `tests/test_slack.py` |
+| Replayed captured request | Timestamp must be within 5 minutes; decisions on closed requests are ignored | `tests/test_slack.py` |
+| Unlisted user clicks Approve | Approver allow-list enforced inside the workflow | `tests/test_slack.py` |
+| Double click or duplicate retry | One decision per request; an approved request runs the function once (`claim`) | `tests/test_gate.py` |
+| Nobody answers | Timeout resolves to deny | `tests/test_gate.py` |
+| Secrets shown to approvers or stored | Fields named in `redact` are masked before leaving the agent process | `tests/test_policy.py` |
+| Agent text injects Slack markup | Code fences in arguments are neutralised before posting | `src/tollgate/slack/blocks.py` |
+| Handler exposed on the network | `slack-server` binds to `127.0.0.1` by default | `src/tollgate/cli.py` |
+
+Limits: redaction matches key names only; the in-process agent can still call the undecorated function directly, so keep credentials out of the agent (use token mode for that); the audit log is SQLite without tamper evidence.
+
+## Token mode
+
 Tollgate is designed around one core invariant: **the approval check lives where the action executes, not inside the AI agent's prompt or good behavior.**
 
 ## Threats & Mitigations

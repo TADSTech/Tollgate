@@ -206,7 +206,9 @@ async def _run_demo() -> None:
 
         client = await Client.connect(address)
         st = await get_status(client, handle.id)
-        print(f"    Recovered workflow state: {st.state} (approvals={st.approvals}/{st.required_approvals})")
+        print(
+            f"    Recovered workflow state: {st.state} (approvals={st.approvals}/{st.required_approvals})"
+        )
         assert st.state == "PENDING"
 
         # 4. Two human approvers approve
@@ -223,7 +225,9 @@ async def _run_demo() -> None:
         erp = DemoERP(work_dir / "demo_erp.db", pub_key)
         pos = erp.list_purchase_orders()
         assert len(pos) == 1
-        print(f"\n[5] DemoERP purchase_orders count: {len(pos)} (id={pos[0]['id']}, amount=${pos[0]['amount']})")
+        print(
+            f"\n[5] DemoERP purchase_orders count: {len(pos)} (id={pos[0]['id']}, amount=${pos[0]['amount']})"
+        )
 
         try:
             erp.create_purchase_order(action, token=None)

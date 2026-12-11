@@ -4,20 +4,25 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
       - name: Install dependencies
-        run: uv sync --extra dev
-      - name: Lint with ruff
+        run: uv sync --extra dev --extra slack --python ${{ matrix.python-version }}
+      - name: Lint
         run: uv run ruff check src tests examples
-      - name: Run pytest
+      - name: Format check
+        run: uv run ruff format --check src tests examples
+      - name: Test
         run: uv run pytest -v

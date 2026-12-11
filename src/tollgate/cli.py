@@ -141,7 +141,11 @@ def main() -> None:
 
     # tollgate slack-server
     p_srv = sub.add_parser("slack-server", help="Run the Slack interaction web service")
-    p_srv.add_argument("--host", default="0.0.0.0")
+    p_srv.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Interface to bind. Use 0.0.0.0 only behind a TLS-terminating proxy or tunnel",
+    )
     p_srv.add_argument("--port", type=int, default=int(os.getenv("PORT", "8080")))
 
     args = parser.parse_args()

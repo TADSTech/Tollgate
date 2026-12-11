@@ -29,7 +29,8 @@ def _mention(user: str | None) -> str:
 
 def request_blocks(request: GateRequest, *, buttons: bool = True) -> list[dict[str, Any]]:
     icon = _RISK_ICON.get(request.risk, ":red_circle:")
-    args_text = json.dumps(request.args, indent=2, default=str)
+    # Agent-supplied text must not be able to close the code fence and inject Slack markup.
+    args_text = json.dumps(request.args, indent=2, default=str).replace("```", "'''")
     if len(args_text) > 2500:
         args_text = args_text[:2500] + "\n... (truncated)"
     blocks: list[dict[str, Any]] = [

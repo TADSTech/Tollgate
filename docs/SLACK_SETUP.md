@@ -5,7 +5,7 @@ About 10 minutes. You need a Slack workspace where you can install apps.
 Slack sends button clicks to a public HTTPS URL, so the Tollgate handler must be reachable from the internet. Pick one:
 
 - **Local, with a tunnel** (below). Good for development and recording the demo.
-- **Deployed** ([DEPLOY.md](DEPLOY.md)). The handler then needs a Temporal server it can reach.
+- **Deployed.** Run `tollgate slack-server --host 0.0.0.0` behind a TLS-terminating proxy. The handler needs a Temporal server it can reach (`TEMPORAL_ADDRESS`).
 
 ## 1. Start the handler and get a public URL
 

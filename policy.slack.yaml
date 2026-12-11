@@ -1,8 +1,8 @@
-# Slack variant of policy.yaml: approvers are Slack member IDs.
+# Slack variant of policy.yaml: approvers are Slack member IDs (replace the placeholders).
 # Use with: uv run tollgate demo --slack --policy policy.slack.yaml
 default:
   rule: require_approval
-  approvers: [U0CQK8PRNQM, U0CQQF190KC, U0CQKAY6ZPF]
+  approvers: [U01AAAAAAAA, U02BBBBBBBB]
   timeout_seconds: 120        # no answer in time means deny
 
 rules:
@@ -11,13 +11,13 @@ rules:
 
   - match: send_refund
     rule: require_approval
-    approvers: [U0CQK8PRNQM, U0CQQF190KC, U0CQKAY6ZPF]
+    approvers: [U01AAAAAAAA, U02BBBBBBBB]
     timeout_seconds: 300
     redact: [card_number]     # masked before leaving the agent process
 
   - match: delete_*
     rule: require_approval
-    approvers: [U0CQK8PRNQM, U0CQQF190KC, U0CQKAY6ZPF]
+    approvers: [U01AAAAAAAA, U02BBBBBBBB]
     timeout_seconds: 120
 
   - match: drop_database

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import time
 import uuid
 from dataclasses import dataclass
@@ -106,7 +107,10 @@ def ensure_keypair_files(
             load_public_key(pub_file.read_bytes()),
         )
     priv_pem, pub_pem = generate_keypair()
-    priv_file.write_bytes(priv_pem)
+    # Create the private key owner-only from the start, so it is never briefly world-readable.
+    fd = os.open(priv_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(priv_pem)
     pub_file.write_bytes(pub_pem)
     return load_private_key(priv_pem), load_public_key(pub_pem)
 
