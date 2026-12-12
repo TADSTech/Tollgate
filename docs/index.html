@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tollgate: human approval for AI agent actions</title>
+<meta name="description" content="Open-source approval gate for AI agents. One decorator and one policy file hold risky actions for a person to approve. Runs on Temporal.">
+<meta property="og:title" content="Tollgate">
+<meta property="og:description" content="Agents ask. People decide.">
+<meta property="og:image" content="img/thumbnail.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23e8a33d'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/BarlowCondensed-500.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/BarlowCondensed-600.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/BarlowCondensed-700.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/IBMPlexMono-400.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/IBMPlexMono-500.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/IBMPlexSans-400.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/IBMPlexSans-500.woff2) format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+:root{
+  --bg:#131315; --raise:#1b1b1e; --line:rgba(236,236,240,.09);
+  --t1:#ececf0; --t2:#a2a2ab; --t3:#8b8b95; --acc:#e8a33d; --deny:#d9534f; --ok:#5bb98c;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","Cascadia Mono",Consolas,monospace;
+  --hazard:repeating-linear-gradient(-45deg,var(--acc) 0 10px,#131315 10px 20px);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--t1);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden;position:relative}
+/* paper grain, very faint */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;z-index:50;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+code,pre{font-family:var(--mono)}
+.hero>*,.split>*,.three>*,.shots>*,.list>*{min-width:0}
+
+/* nav */
+nav{display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font:600 22px/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+.logo i{width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px rgba(232,163,61,.18)}
+.links{display:flex;align-items:center;gap:28px;font-size:14px;color:var(--t2)}
+.links a{transition:color .15s}
+.links a:hover{color:var(--t1)}
+.btn{display:inline-flex;align-items:center;height:44px;padding:0 22px;border-radius:6px;font:500 15px var(--sans);transition:background-color .15s,border-color .15s}
+.btn.primary{background:var(--acc);color:#1a1205}
+.btn.primary:hover{background:#f0b254}
+.btn.ghost{border:1px solid rgba(236,236,240,.2);color:var(--t1)}
+.btn.ghost:hover{border-color:rgba(236,236,240,.4)}
+a:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.15fr 1fr;gap:64px;align-items:center;padding:56px 0 96px}
+h1{font:700 clamp(64px,9.4vw,132px)/.88 var(--display);text-transform:uppercase;letter-spacing:-.005em}
+h1 span{display:block;color:var(--acc)}
+.lede{margin-top:28px;font-size:19px;color:var(--t2);max-width:28em}
+.cta{margin-top:32px;display:flex;gap:12px;flex-wrap:wrap}
+.chips{margin-top:28px;font:13px var(--mono);color:var(--t3)}
+.rise{opacity:0;transform:translateY(14px);animation:rise .7s cubic-bezier(.2,.7,.2,1) forwards}
+.hero>div:first-child>.rise:nth-child(2){animation-delay:.08s}
+.hero>div:first-child>.rise:nth-child(3){animation-delay:.16s}
+.hero>div:first-child>.rise:nth-child(4){animation-delay:.24s}
+@keyframes rise{to{opacity:1;transform:none}}
+
+/* booth: barrier + approval card */
+.gate{position:relative;padding-top:150px;opacity:0;animation:rise .8s .2s cubic-bezier(.2,.7,.2,1) forwards}
+.post{position:absolute;left:-6px;top:78px;width:22px;bottom:44px;background:var(--raise);border:1px solid var(--line);border-radius:4px 4px 0 0;z-index:2}
+.lamp{position:absolute;left:3px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--deny);transition:background-color .3s,box-shadow .3s;box-shadow:0 0 12px rgba(217,83,79,.6)}
+.gate[data-s="waiting"] .lamp{background:var(--acc);box-shadow:0 0 12px rgba(232,163,61,.65);animation:blink 1s steps(2,jump-none) infinite}
+.gate[data-s="approved"] .lamp,.gate[data-s="ran"] .lamp{background:var(--ok);box-shadow:0 0 12px rgba(91,185,140,.6)}
+@keyframes blink{50%{opacity:.3}}
+.arm{position:absolute;left:10px;top:112px;width:72%;height:20px;background:var(--hazard);border:1px solid rgba(0,0,0,.5);border-radius:3px;transform-origin:6px 50%;transition:transform 1s cubic-bezier(.5,0,.2,1);z-index:3}
+.gate[data-s="approved"] .arm,.gate[data-s="ran"] .arm{transform:rotate(-25deg)}
+.card{position:relative;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:24px 24px 20px 40px;box-shadow:0 20px 56px rgba(0,0,0,.5)}
+.card h3{display:flex;justify-content:space-between;align-items:center;font:600 22px/1 var(--display);text-transform:uppercase;letter-spacing:.06em;margin-bottom:18px}
+.state{font:500 12px var(--mono);letter-spacing:.04em;color:var(--t3);transition:color .3s}
+.gate[data-s="waiting"] .state{color:var(--acc)}
+.gate[data-s="approved"] .state,.gate[data-s="ran"] .state{color:var(--ok)}
+.gate[data-s="denied"] .state{color:var(--deny)}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-bottom:16px}
+.k{font-size:12px;color:var(--t3)}
+.v{font:13px var(--mono)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--deny);margin-right:8px}
+.card pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:14px 16px;font-size:13px;line-height:1.6;color:var(--t2);margin-bottom:18px;overflow:auto}
+.card pre em{font-style:normal;color:var(--acc)}
+.row{display:flex;gap:8px}
+.b{height:36px;padding:0 20px;border-radius:6px;font-size:14px;font-weight:500;display:flex;align-items:center;transition:opacity .3s}
+.b.a{background:var(--t1);color:#131315}
+.b.d{border:1px solid rgba(236,236,240,.2)}
+.gate[data-s="ran"] .b,.gate[data-s="approved"] .b,.gate[data-s="denied"] .b{opacity:.35}
+.log{margin-top:14px;font:12px/1.8 var(--mono);color:var(--t3);min-height:7.2em;padding-left:4px}
+.log b{font-weight:500;display:inline-block;width:11ch}
+.log .ok{color:var(--ok)}.log .no{color:var(--deny)}.log .wt{color:var(--acc)}
+
+/* sections */
+section{padding:88px 0;position:relative}
+section::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--hazard);opacity:.55}
+h2{font:700 clamp(36px,4.6vw,56px)/.98 var(--display);text-transform:uppercase;letter-spacing:.005em;max-width:16em}
+.sub{margin-top:16px;color:var(--t2);max-width:36em}
+.three{margin-top:48px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.tile{background:var(--raise);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:6px;padding:22px 24px}
+.tile h4{font:600 26px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 8px}
+.tile p{font-size:16px;color:var(--t2)}
+.tag{font:12px var(--mono);color:var(--c)}
+
+.split{display:grid;grid-template-columns:1fr 1.1fr;gap:40px;align-items:start;margin-top:48px}
+.code{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:20px 24px;font-size:13px;line-height:1.7;color:var(--t2);overflow:auto}
+.code b{font-weight:400;color:var(--acc)}
+.code s{text-decoration:none;color:var(--t3)}
+.list{list-style:none;padding:0;display:grid;gap:20px}
+.list li{padding-left:22px;position:relative;color:var(--t2);font-size:16px}
+.list li::before{content:"";position:absolute;left:0;top:9px;width:10px;height:10px;background:var(--hazard);border-radius:2px}
+.list strong{display:block;color:var(--t1);font:600 22px/1.2 var(--display);text-transform:uppercase;letter-spacing:.04em}
+.list.wide{margin-top:48px;grid-template-columns:1fr 1fr;gap:32px 56px}
+.shots{margin-top:48px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.shots figure{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:12px}
+.shots img{width:100%;display:block;border-radius:4px}
+.shots figcaption{font:13px var(--mono);color:var(--t3);padding:12px 4px 4px}
+.install{margin-top:32px}
+.install .code{font-size:14px}
+.install .code s{user-select:none}
+
+footer{padding:32px 0 56px;color:var(--t3);font-size:14px;position:relative}
+footer::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--hazard);opacity:.55}
+footer .wrap{padding-top:40px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a:hover{color:var(--t1)}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;gap:24px;padding:32px 0 64px}
+  .split{grid-template-columns:1fr;gap:24px}
+  .three,.shots,.list.wide{grid-template-columns:1fr}
+  .links a.hide{display:none}
+  .arm{width:58%}
+  .gate[data-s="approved"] .arm,.gate[data-s="ran"] .arm{transform:rotate(-13deg)}
+  section{padding:64px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{animation:none!important;transition:none!important}
+  .rise,.gate{opacity:1!important;transform:none!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="#"><i></i>Tollgate</a>
+    <div class="links">
+      <a class="hide" href="#how">How it works</a>
+      <a class="hide" href="#safe">Security</a>
+      <a class="hide" href="#start">Quickstart</a>
+      <a class="btn ghost" href="https://github.com/TADSTech/Tollgate">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1 class="rise">Agents ask.<span>People decide.</span></h1>
+      <p class="lede rise">One decorator and one policy file hold risky agent actions for a person to approve. If nobody answers in time, the answer is no.</p>
+      <div class="cta rise">
+        <a class="btn primary" href="#start">Quickstart</a>
+        <a class="btn ghost" href="https://github.com/TADSTech/Tollgate">View on GitHub</a>
+      </div>
+      <p class="chips rise">Apache-2.0 &middot; Python 3.11+ &middot; Runs on Temporal</p>
+    </div>
+
+    <div class="gate" id="gate" data-s="ran" aria-label="Animated example of an approval request">
+      <div class="post"><span class="lamp"></span></div>
+      <div class="arm"></div>
+      <div class="card">
+        <h3>Approval needed <span class="state" id="state">approved</span></h3>
+        <div class="meta">
+          <div><div class="k">Action</div><div class="v">send_refund</div></div>
+          <div><div class="k">Agent</div><div class="v">support-bot</div></div>
+          <div><div class="k">Risk</div><div class="v"><span class="dot"></span>high</div></div>
+          <div><div class="k">Expires, then deny</div><div class="v">300s</div></div>
+        </div>
+<pre>{
+  "order_id": "A-1001",
+  "amount": 49.0,
+  "card_number": <em>"[REDACTED]"</em>
+}</pre>
+        <div class="row"><span class="b a">Approve</span><span class="b d">Deny</span></div>
+        <div class="log" id="log" aria-live="off"><div><b>REQUESTED</b>send_refund</div><div><b class="wt">WAITING</b>alice, bob</div><div><b class="ok">APPROVED</b>by alice</div><div><b class="ok">RAN</b>send_refund</div></div>
+      </div>
+    </div>
+  </header>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <h2>One file says who decides</h2>
+    <p class="sub">Rules are checked top to bottom and the first match wins. Unknown actions fall back to a default that needs approval.</p>
+    <div class="split">
+<pre class="code"><s># policy.yaml</s>
+default:
+  rule: require_approval
+  approvers: [alice]
+  timeout_seconds: 120
+
+rules:
+  - match: read_file
+    rule: <b>auto_approve</b>
+
+  - match: send_refund
+    rule: <b>require_approval</b>
+    approvers: [alice, bob]
+    redact: [card_number]
+
+  - match: drop_database
+    rule: <b>always_deny</b></pre>
+<pre class="code"><s># your agent</s>
+<b>@tg.gated</b>(risk="high")
+async def send_refund(order_id, amount, card_number):
+    ...  <s># runs only after approval</s>
+
+try:
+    await send_refund("A-1001", 49.0, "4242...")
+except ActionDenied as denied:
+    print(f"not allowed: {denied}")</pre>
+    </div>
+    <div class="three">
+      <div class="tile" style="--c:var(--ok)"><div class="tag">auto_approve</div><h4>Runs freely</h4><p>Safe actions go straight through and nobody is bothered.</p></div>
+      <div class="tile" style="--c:var(--acc)"><div class="tag">require_approval</div><h4>Needs a person</h4><p>The agent waits while listed approvers decide in Slack.</p></div>
+      <div class="tile" style="--c:var(--deny)"><div class="tag">always_deny</div><h4>Never allowed</h4><p>The agent gets a clear error it can catch and move on from.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Approve in Slack</h2>
+    <p class="sub">The approver sees the action, the agent and the risk. Card numbers are masked before they leave the agent. The message updates with who decided and when.</p>
+    <div class="shots">
+      <figure><img src="img/01-slack-request.png" alt="Slack message asking to approve a refund" loading="lazy"><figcaption>The request</figcaption></figure>
+      <figure><img src="img/02-slack-approved.png" alt="Slack message showing the refund approved" loading="lazy"><figcaption>Approved, and the refund runs</figcaption></figure>
+      <figure><img src="img/03-slack-denied.png" alt="Slack message showing the delete denied" loading="lazy"><figcaption>Denied, and the data stays</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="safe">
+  <div class="wrap">
+    <h2>Built to fail closed</h2>
+    <p class="sub">The check lives in the code that runs the action, not in the prompt, so the model cannot talk its way past it.</p>
+    <ul class="list wide">
+      <li><strong>Silence means no</strong>A timeout resolves to deny. The function never runs.</li>
+      <li><strong>Durable waiting</strong>Pending requests live in Temporal history and survive worker and server crashes.</li>
+      <li><strong>Verified Slack requests</strong>HMAC signature check, a five-minute freshness window, and an approver allow-list.</li>
+      <li><strong>Runs at most once</strong>An approved request executes a single time, even across retries.</li>
+      <li><strong>Secrets stay out</strong>Fields you list are masked before they leave the agent process.</li>
+      <li><strong>On the record</strong>Every request lands in a SQLite audit log you can export as JSON.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <h2>Run the demo</h2>
+    <p class="sub">The demo starts a local Temporal server and runs a scripted agent: one action runs, one waits for approval, one is denied. The first run downloads Temporal's test server.</p>
+    <div class="install">
+<pre class="code"><s>$</s> git clone https://github.com/TADSTech/Tollgate.git
+<s>$</s> cd Tollgate
+<s>$</s> uv sync --extra dev
+<s>$</s> uv run tollgate demo</pre>
+    </div>
+    <div class="cta"><a class="btn primary" href="https://github.com/TADSTech/Tollgate#readme">Read the README</a><a class="btn ghost" href="https://github.com/TADSTech/Tollgate/blob/main/THREAT_MODEL.md">Threat model</a></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Tollgate &middot; Apache-2.0</span>
+    <span><a href="https://github.com/TADSTech/Tollgate">GitHub</a> &nbsp;&middot;&nbsp; <a href="https://github.com/TADSTech/Tollgate/blob/main/SECURITY.md">Security</a> &nbsp;&middot;&nbsp; <a href="https://github.com/TADSTech/Tollgate/blob/main/CHANGELOG.md">Changelog</a></span>
+  </div>
+</footer>
+
+<script>
+// The hero replays what `tollgate demo` prints: one approved request, then one denied.
+(function () {
+  var gate = document.getElementById('gate');
+  var stateEl = document.getElementById('state');
+  var logEl = document.getElementById('log');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  var runs = [
+    { who: 'alice', steps: ['requested', 'waiting', 'approved', 'ran'] },
+    { who: 'bob', steps: ['requested', 'waiting', 'denied'] }
+  ];
+  var line = {
+    requested: ['', 'REQUESTED', 'send_refund'],
+    waiting: ['wt', 'WAITING', 'alice, bob'],
+    approved: ['ok', 'APPROVED', 'by %'],
+    ran: ['ok', 'RAN', 'send_refund'],
+    denied: ['no', 'DENIED', 'by %']
+  };
+  var run = 0, i = 0;
+
+  function show(step, who) {
+    gate.dataset.s = step === 'requested' ? 'waiting' : step;
+    stateEl.textContent = step === 'requested' ? 'waiting' : step;
+    var l = line[step];
+    var row = document.createElement('div');
+    row.innerHTML = '<b class="' + l[0] + '">' + l[1] + '</b>' + l[2].replace('%', who);
+    logEl.appendChild(row);
+  }
+  function tick() {
+    var r = runs[run];
+    if (i === 0) { logEl.innerHTML = ''; gate.dataset.s = 'waiting'; }
+    show(r.steps[i], r.who);
+    i++;
+    var last = i >= r.steps.length;
+    if (last) { i = 0; run = (run + 1) % runs.length; }
+    setTimeout(tick, last ? 3400 : 1500);
+  }
+  logEl.innerHTML = '';
+  gate.dataset.s = 'waiting';
+  setTimeout(tick, 900);
+})();
+</script>
+</body>
+</html>
